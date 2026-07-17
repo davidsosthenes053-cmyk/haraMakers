@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useAuth } from "./useAuth";
 import { useTheme } from "./useTheme";
 import { ConfirmProvider } from "./components/ConfirmDialog";
-import Login from "./Login";
+import Login from "./login";
 import Layout from "./components/Layout";
 import AiHelper from "./components/AiHelper";
 import Dashboard from "./pages/Admin/Dashboard";
