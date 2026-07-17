@@ -1,0 +1,195 @@
+import { useState, useEffect } from "react";
+import { supabase } from "../../supabaseClient";
+import Button from "../../components/Button";
+import Input from "../../components/Input";
+import Modal from "../../components/Modal";
+import Select from "../../components/Select";
+import { useConfirm } from "../../components/ConfirmDialog";
+
+const EMPTY_FORM = {
+  batch_code: "", source_id: "", waste_type_id: "",
+  gross_weight_kg: "", sorted_weight_kg: "",
+  intake_date: new Date().toISOString().slice(0, 10),
+  status: "received", notes: "",
+};
+
+const STATUS_OPTIONS = [
+  { value: "received", label: "Received" },
+  { value: "sorted", label: "Sorted" },
+  { value: "in_production", label: "In Production" },
+  { value: "completed", label: "Completed" },
+];
+
+export default function Batches({ profile }) {
+  const confirm = useConfirm();
+  const [batches, setBatches] = useState([]);
+  const [sources, setSources] = useState([]);
+  const [wasteTypes, setWasteTypes] = useState([]);
+  const [userMap, setUserMap] = useState({});
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingId, setEditingId] = useState(null);
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState("");
+
+  useEffect(() => { loadAll(); }, []);
+
+  async function loadAll() {
+    setLoading(true);
+    setError("");
+    try {
+      const [b, s, w, u] = await Promise.all([
+        supabase.from("batches").select("*").order("created_at", { ascending: false }),
+        supabase.from("sources").select("id, name"),
+        supabase.from("waste_types").select("id, name"),
+        supabase.from("app_users").select("id, full_name"),
+      ]);
+      if (b.error) throw b.error;
+      setBatches(b.data);
+      if (s.data) setSources(s.data);
+      if (w.data) setWasteTypes(w.data);
+      if (u.data) { const map = {}; u.data.forEach((x) => (map[x.id] = x.full_name)); setUserMap(map); }
+    } catch (e) {
+      setError("Couldn't load batches. Please check your connection and try again.");
+    }
+    setLoading(false);
+  }
+
+  function nameOf(list, id) { const item = list.find((x) => x.id === id); return item ? item.name : "—"; }
+
+  function openAdd() {
+    setEditingId(null);
+    setForm({ ...EMPTY_FORM, intake_date: new Date().toISOString().slice(0, 10) });
+    setFormError(""); setModalOpen(true);
+  }
+  function openEdit(b) {
+    setEditingId(b.id);
+    setForm({
+      batch_code: b.batch_code, source_id: b.source_id, waste_type_id: b.waste_type_id,
+      gross_weight_kg: b.gross_weight_kg, sorted_weight_kg: b.sorted_weight_kg ?? "",
+      intake_date: b.intake_date, status: b.status, notes: b.notes || "",
+    });
+    setFormError(""); setModalOpen(true);
+  }
+
+  async function handleSave() {
+    if (!form.batch_code.trim()) return setFormError("Batch code is required.");
+    if (!form.source_id) return setFormError("Please choose a source.");
+    if (!form.waste_type_id) return setFormError("Please choose a waste type.");
+    if (form.gross_weight_kg === "" || Number(form.gross_weight_kg) < 0) return setFormError("Enter a valid gross weight.");
+    setSaving(true); setFormError("");
+    const payload = {
+      batch_code: form.batch_code.trim(), source_id: form.source_id, waste_type_id: form.waste_type_id,
+      gross_weight_kg: Number(form.gross_weight_kg),
+      sorted_weight_kg: form.sorted_weight_kg === "" ? null : Number(form.sorted_weight_kg),
+      intake_date: form.intake_date, status: form.status, notes: form.notes.trim() || null,
+    };
+    try {
+      const { error } = editingId
+        ? await supabase.from("batches").update(payload).eq("id", editingId)
+        : await supabase.from("batches").insert({ ...payload, created_by: profile.id });
+      if (error) throw error;
+      setModalOpen(false); loadAll();
+    } catch (e) {
+      setFormError("Couldn't save the batch. Please try again.");
+    }
+    setSaving(false);
+  }
+
+  async function handleDelete(id) {
+    const ok = await confirm({ title: "Delete batch?", message: "This cannot be undone.", confirmLabel: "Delete" });
+    if (!ok) return;
+    try {
+      const { error } = await supabase.from("batches").delete().eq("id", id);
+      if (error && error.code === "23503") setError("This batch can't be deleted — it's linked to production records.");
+      else if (error) throw error;
+      else loadAll();
+    } catch (e) {
+      setError("Couldn't delete the batch. Please try again.");
+    }
+  }
+
+  function statusLabel(v) { const o = STATUS_OPTIONS.find((x) => x.value === v); return o ? o.label : v; }
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-6">
+        <div>
+          <h2 className="text-lg font-semibold text-ink">Batches</h2>
+          <p className="text-sm text-ink-soft">Incoming waste — each batch is one source, one type, one intake.</p>
+        </div>
+        <Button onClick={openAdd}>+ Add Batch</Button>
+      </div>
+
+      {error && <div className="mb-4 px-4 py-2 rounded-lg bg-red-50 text-red-600 text-sm">{error}</div>}
+
+      {loading ? (
+        <p className="text-ink-faint">Loading…</p>
+      ) : batches.length === 0 ? (
+        <div className="text-center py-16 text-ink-faint">No batches yet. Click "Add Batch" to log the first one.</div>
+      ) : (
+        <div className="bg-white rounded-2xl border border-gray-100 overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="bg-gray-50 text-ink-soft text-left">
+              <tr>
+                <th className="px-4 py-3 font-medium">Code</th><th className="px-4 py-3 font-medium">Source</th>
+                <th className="px-4 py-3 font-medium">Type</th><th className="px-4 py-3 font-medium">Gross (kg)</th>
+                <th className="px-4 py-3 font-medium">Sorted (kg)</th><th className="px-4 py-3 font-medium">Date</th>
+                <th className="px-4 py-3 font-medium">Status</th><th className="px-4 py-3 font-medium">Logged by</th>
+                <th className="px-4 py-3 font-medium text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {batches.map((b) => (
+                <tr key={b.id} className="border-t border-gray-100">
+                  <td className="px-4 py-3 text-ink font-medium">{b.batch_code}</td>
+                  <td className="px-4 py-3 text-ink-soft">{nameOf(sources, b.source_id)}</td>
+                  <td className="px-4 py-3 text-ink-soft">{nameOf(wasteTypes, b.waste_type_id)}</td>
+                  <td className="px-4 py-3 text-ink-soft">{b.gross_weight_kg}</td>
+                  <td className="px-4 py-3 text-ink-soft">{b.sorted_weight_kg ?? "—"}</td>
+                  <td className="px-4 py-3 text-ink-soft">{new Date(b.intake_date).toLocaleDateString()}</td>
+                  <td className="px-4 py-3"><span className="text-xs px-2 py-1 rounded-full bg-brand-light text-brand font-medium">{statusLabel(b.status)}</span></td>
+                  <td className="px-4 py-3 text-ink-soft">{userMap[b.created_by] || "—"}</td>
+                  <td className="px-4 py-3 text-right whitespace-nowrap">
+                    <button onClick={() => openEdit(b)} className="text-brand hover:underline mr-4">Edit</button>
+                    <button onClick={() => handleDelete(b.id)} className="text-red-500 hover:underline">Delete</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editingId ? "Edit Batch" : "Add Batch"}>
+        <Input label="Batch Code" value={form.batch_code} onChange={(e) => setForm({ ...form, batch_code: e.target.value })} placeholder="e.g. B-2026-001" />
+        <div className="mb-4">
+          <label className="block text-sm font-medium text-ink-soft mb-1">Source</label>
+          <Select value={form.source_id} onChange={(v) => setForm({ ...form, source_id: v })}
+            placeholder="Select a source…" options={sources.map((s) => ({ value: s.id, label: s.name }))} />
+        </div>
+        <div className="mb-4">
+          <label className="block text-sm font-medium text-ink-soft mb-1">Waste Type</label>
+          <Select value={form.waste_type_id} onChange={(v) => setForm({ ...form, waste_type_id: v })}
+            placeholder="Select a waste type…" options={wasteTypes.map((w) => ({ value: w.id, label: w.name }))} />
+        </div>
+        <Input label="Gross Weight In (kg)" type="number" value={form.gross_weight_kg} onChange={(e) => setForm({ ...form, gross_weight_kg: e.target.value })} placeholder="Weight at intake, before sorting" />
+        <Input label="Sorted Weight (kg) — optional, enter after sorting" type="number" value={form.sorted_weight_kg} onChange={(e) => setForm({ ...form, sorted_weight_kg: e.target.value })} placeholder="Usable weight after sorting" />
+        <Input label="Intake Date" type="date" value={form.intake_date} onChange={(e) => setForm({ ...form, intake_date: e.target.value })} />
+        <div className="mb-4">
+          <label className="block text-sm font-medium text-ink-soft mb-1">Status</label>
+          <Select value={form.status} onChange={(v) => setForm({ ...form, status: v })} options={STATUS_OPTIONS} />
+        </div>
+        <Input label="Notes (optional)" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
+        {formError && <p className="text-sm text-red-500 mb-3">{formError}</p>}
+        <div className="flex justify-end gap-2 mt-2">
+          <Button variant="secondary" onClick={() => setModalOpen(false)}>Cancel</Button>
+          <Button onClick={handleSave} disabled={saving}>{saving ? "Saving…" : editingId ? "Save Changes" : "Add Batch"}</Button>
+        </div>
+      </Modal>
+    </div>
+  );
+}
