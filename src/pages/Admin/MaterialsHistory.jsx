@@ -9,7 +9,7 @@ import {
   weightByType,
   weightOverTime,
   filterByRange,
-} from "./wasteAnalytics";
+} from "./WasteAnalytics";
 
 const RANGES = [
   { key: "all", label: "All time" },

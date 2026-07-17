@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useFinance, totalExpenses, totalRevenue, revenueOverTime, expensesOverTime } from "./useFinance";
+import { useFinance, totalExpenses, totalRevenue, revenueOverTime, expensesOverTime } from "./usefinance";
 import Button from "../../components/Button";
 import Input from "../../components/Input";
 import Modal from "../../components/Modal";
