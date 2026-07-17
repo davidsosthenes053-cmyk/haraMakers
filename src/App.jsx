@@ -5,12 +5,11 @@ import { ConfirmProvider } from "./components/ConfirmDialog";
 import Login from "./Login";
 import Layout from "./components/Layout";
 import AiHelper from "./components/AiHelper";
-import Dashboard from "./pages/admin/Dashboard";
-import Materials from "./pages/admin/Materials";
-import Production from "./pages/admin/Production";
-import Finance from "./pages/admin/Finance";
-import Settings from "./pages/admin/Settings";
-
+import Dashboard from "./pages/Admin/Dashboard";
+import Materials from "./pages/Admin/Materials";
+import Production from "./pages/Admin/Production";
+import Finance from "./pages/Admin/Finance";
+import Settings from "./pages/Admin/Settings";
 export default function App() {
   const { session, profile, loading } = useAuth();
   const theme = useTheme(profile?.id, profile?.theme);
