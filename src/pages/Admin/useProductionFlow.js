@@ -15,7 +15,6 @@ export function useProductionFlow() {
   const [types, setTypes] = useState([]);
   const [products, setProducts] = useState([]);
   const [movements, setMovements] = useState([]);
-  const [sales, setSales] = useState([]);
   const [history, setHistory] = useState([]);
   const [userMap, setUserMap] = useState({});
   const [loading, setLoading] = useState(true);
@@ -25,13 +24,12 @@ export function useProductionFlow() {
 
   async function loadAll() {
     setLoading(true);
-    const [b, s, t, p, m, sa, h, u] = await Promise.all([
+    const [b, s, t, p, m, h, u] = await Promise.all([
       supabase.from("batches").select("*").order("intake_date", { ascending: false }),
       supabase.from("sources").select("id, name"),
       supabase.from("waste_types").select("id, name"),
       supabase.from("products").select("*"),
       supabase.from("stock_movements").select("*"),
-      supabase.from("sales").select("id, product_id"),
       supabase.from("phase_history").select("*").order("moved_at"),
       supabase.from("app_users").select("id, full_name"),
     ]);
@@ -40,7 +38,6 @@ export function useProductionFlow() {
     if (t.data) setTypes(t.data);
     if (p.data) setProducts(p.data);
     if (m.data) setMovements(m.data);
-    if (sa.data) setSales(sa.data);
     if (h.data) setHistory(h.data);
     if (u.data) setUserMap(Object.fromEntries(u.data.map((x) => [x.id, x.full_name])));
     setLoading(false);
@@ -80,21 +77,9 @@ export function useProductionFlow() {
     return error;
   }
 
-  // Counts exactly what a batch delete will destroy — used for the warning dialog.
-  function deleteImpact(batch) {
-    const prodIds = products.filter((p) => p.batch_id === batch.id).map((p) => p.id);
-    const prodIdSet = new Set(prodIds);
-    const stockCount = movements.filter((m) => prodIdSet.has(m.product_id)).length;
-    const salesCount = sales.filter((s) => prodIdSet.has(s.product_id)).length;
-    return { products: prodIds.length, stock: stockCount, sales: salesCount };
-  }
-
   async function deleteBatch(batch) {
     const prodIds = products.filter((p) => p.batch_id === batch.id).map((p) => p.id);
     if (prodIds.length) {
-      // sales first (they reference products)
-      const { error: saErr } = await supabase.from("sales").delete().in("product_id", prodIds);
-      if (saErr) return saErr;
       const { error: mErr } = await supabase.from("stock_movements").delete().in("product_id", prodIds);
       if (mErr) return mErr;
       const { error: pErr } = await supabase.from("products").delete().eq("batch_id", batch.id);
@@ -135,8 +120,8 @@ export function useProductionFlow() {
   }
 
   return {
-    batches, sources, types, products, movements, sales, history, userMap, loading, error,
-    advancePhase, stepBackPhase, finalizeBatch, reopenBatch, deleteBatch, deleteImpact,
+    batches, sources, types, products, movements, history, userMap, loading, error,
+    advancePhase, stepBackPhase, finalizeBatch, reopenBatch, deleteBatch,
     addProduct, uploadPhoto, reload: loadAll,
   };
 }
@@ -145,6 +130,7 @@ export function stockFor(productId, movements) {
   return movements.filter((m) => m.product_id === productId).reduce((s, m) => s + Number(m.quantity || 0), 0);
 }
 
+// running days: counts up until finalized, then frozen at finalized_at - intake_date
 export function runningDays(batch) {
   const end = batch.finalized_at ? new Date(batch.finalized_at) : new Date();
   return Math.max(0, Math.floor((end - new Date(batch.intake_date)) / 86400000));
