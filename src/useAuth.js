@@ -9,25 +9,34 @@ export function useAuth() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // On load: if last activity was over 30 min ago, log out immediately.
+    // On load: if last activity was over 30 min ago, sign out the stale session.
+    // We do NOT return early — the auth listener below must always be set up so
+    // that a fresh sign-in is detected and the app renders.
     const last = Number(localStorage.getItem("lastActive"));
-    if (last && Date.now() - last > INACTIVITY_LIMIT_MS) {
+    const staleSession = last && Date.now() - last > INACTIVITY_LIMIT_MS;
+
+    if (staleSession) {
       supabase.auth.signOut();
       localStorage.removeItem("lastActive");
+      setSession(null);
+      setProfile(null);
       setLoading(false);
-      return;
+    } else {
+      supabase.auth.getSession().then(({ data }) => {
+        setSession(data.session);
+        if (data.session) loadProfile(data.session.user.id);
+        else setLoading(false);
+      });
     }
 
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
-      if (data.session) loadProfile(data.session.user.id);
-      else setLoading(false);
-    });
-
+    // Always listen for auth changes (sign in / sign out / token refresh),
+    // regardless of whether we just cleared a stale session.
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session);
-      if (session) loadProfile(session.user.id);
-      else {
+      if (session) {
+        loadProfile(session.user.id);
+        localStorage.setItem("lastActive", String(Date.now())); // fresh login = active now
+      } else {
         setProfile(null);
         setLoading(false);
       }
@@ -53,11 +62,9 @@ export function useAuth() {
       }, INACTIVITY_LIMIT_MS);
     }
 
-    // Any of these = activity, restarts the 30-min countdown.
     const events = ["mousedown", "mousemove", "keydown", "scroll", "touchstart", "click"];
     events.forEach((e) => window.addEventListener(e, reset));
 
-    // When tab/app becomes visible again, check if too long passed while away.
     function onVisible() {
       if (document.visibilityState === "visible") {
         const last = Number(localStorage.getItem("lastActive"));
