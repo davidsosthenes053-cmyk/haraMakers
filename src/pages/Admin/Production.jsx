@@ -10,7 +10,7 @@ export default function Production({ profile }) {
   const confirm = useConfirm();
   const {
     batches, sources, types, products, movements, history, userMap, loading, error,
-    advancePhase, stepBackPhase, finalizeBatch, reopenBatch, deleteBatch,
+    advancePhase, stepBackPhase, finalizeBatch, reopenBatch, deleteBatch, deleteImpact,
     addProduct, uploadPhoto, reload,
   } = useProductionFlow();
 
@@ -46,7 +46,15 @@ export default function Production({ profile }) {
   }
   async function handleReopen() { setPageError(""); const err = await reopenBatch(batch); if (err) setPageError("Couldn't reopen the batch. Please try again."); }
   async function handleDeleteBatch() {
-    const ok = await confirm({ title: "Delete this batch?", message: "This permanently removes the batch, all its products, and all stock records. This cannot be undone.", confirmLabel: "Delete batch" });
+    const impact = deleteImpact(batch);
+    const parts = [];
+    if (impact.products) parts.push(`${impact.products} product${impact.products === 1 ? "" : "s"}`);
+    if (impact.stock) parts.push(`${impact.stock} stock record${impact.stock === 1 ? "" : "s"}`);
+    if (impact.sales) parts.push(`${impact.sales} linked sale${impact.sales === 1 ? "" : "s"}`);
+    const detail = parts.length
+      ? `This will permanently delete batch ${batch.batch_code}, along with ${parts.join(", ")}. This cannot be undone.`
+      : `This will permanently delete batch ${batch.batch_code}. It has no products or records attached. This cannot be undone.`;
+    const ok = await confirm({ title: "Delete this batch?", message: detail, confirmLabel: "Delete everything" });
     if (!ok) return;
     setPageError(""); const err = await deleteBatch(batch); if (err) setPageError("Couldn't delete the batch. Please try again."); else setOpenId(null);
   }
