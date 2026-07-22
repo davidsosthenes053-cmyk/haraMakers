@@ -7,7 +7,7 @@ import Select from "../../components/Select";
 import { useConfirm } from "../../components/ConfirmDialog";
 
 const EMPTY_FORM = {
-  batch_code: "", source_id: "", waste_type_id: "",
+  batch_code: "", delivery_code: "", source_id: "", waste_type_id: "",
   gross_weight_kg: "", sorted_weight_kg: "",
   intake_date: new Date().toISOString().slice(0, 10),
   status: "received", notes: "",
@@ -19,6 +19,8 @@ const STATUS_OPTIONS = [
   { value: "in_production", label: "In Production" },
   { value: "completed", label: "Completed" },
 ];
+
+const NEW_DELIVERY = "__new__";
 
 export default function Batches({ profile }) {
   const confirm = useConfirm();
@@ -34,6 +36,9 @@ export default function Batches({ profile }) {
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
+
+  // delivery-code picker state: either pick an existing code, or type a new one
+  const [deliveryPick, setDeliveryPick] = useState(NEW_DELIVERY);
 
   useEffect(() => { loadAll(); }, []);
 
@@ -60,19 +65,33 @@ export default function Batches({ profile }) {
 
   function nameOf(list, id) { const item = list.find((x) => x.id === id); return item ? item.name : "—"; }
 
+  // unique existing delivery codes, for the picker
+  const existingDeliveryCodes = [...new Set(batches.map((b) => b.delivery_code).filter(Boolean))];
+
   function openAdd() {
     setEditingId(null);
     setForm({ ...EMPTY_FORM, intake_date: new Date().toISOString().slice(0, 10) });
+    setDeliveryPick(NEW_DELIVERY);
     setFormError(""); setModalOpen(true);
   }
   function openEdit(b) {
     setEditingId(b.id);
     setForm({
-      batch_code: b.batch_code, source_id: b.source_id, waste_type_id: b.waste_type_id,
+      batch_code: b.batch_code, delivery_code: b.delivery_code || "", source_id: b.source_id, waste_type_id: b.waste_type_id,
       gross_weight_kg: b.gross_weight_kg, sorted_weight_kg: b.sorted_weight_kg ?? "",
       intake_date: b.intake_date, status: b.status, notes: b.notes || "",
     });
+    // if this batch's code already exists among others, preselect it; else "new"
+    setDeliveryPick(b.delivery_code ? b.delivery_code : NEW_DELIVERY);
     setFormError(""); setModalOpen(true);
+  }
+
+  // when the picker changes: if an existing code is chosen, lock it into the form;
+  // if "new" is chosen, clear it so the text box drives it
+  function onDeliveryPickChange(v) {
+    setDeliveryPick(v);
+    if (v === NEW_DELIVERY) setForm((f) => ({ ...f, delivery_code: "" }));
+    else setForm((f) => ({ ...f, delivery_code: v }));
   }
 
   async function handleSave() {
@@ -82,7 +101,9 @@ export default function Batches({ profile }) {
     if (form.gross_weight_kg === "" || Number(form.gross_weight_kg) < 0) return setFormError("Enter a valid gross weight.");
     setSaving(true); setFormError("");
     const payload = {
-      batch_code: form.batch_code.trim(), source_id: form.source_id, waste_type_id: form.waste_type_id,
+      batch_code: form.batch_code.trim(),
+      delivery_code: form.delivery_code.trim() || null,
+      source_id: form.source_id, waste_type_id: form.waste_type_id,
       gross_weight_kg: Number(form.gross_weight_kg),
       sorted_weight_kg: form.sorted_weight_kg === "" ? null : Number(form.sorted_weight_kg),
       intake_date: form.intake_date, status: form.status, notes: form.notes.trim() || null,
@@ -119,7 +140,7 @@ export default function Batches({ profile }) {
       <div className="flex items-center justify-between mb-6">
         <div>
           <h2 className="text-lg font-semibold text-ink">Batches</h2>
-          <p className="text-sm text-ink-soft">Incoming waste — each batch is one source, one type, one intake.</p>
+          <p className="text-sm text-ink-soft">Incoming waste — group batches from one delivery with the same Delivery Code.</p>
         </div>
         <Button onClick={openAdd}>+ Add Batch</Button>
       </div>
@@ -135,7 +156,7 @@ export default function Batches({ profile }) {
           <table className="w-full text-sm">
             <thead className="bg-gray-50 text-ink-soft text-left">
               <tr>
-                <th className="px-4 py-3 font-medium">Code</th><th className="px-4 py-3 font-medium">Source</th>
+                <th className="px-4 py-3 font-medium">Code</th><th className="px-4 py-3 font-medium">Delivery</th><th className="px-4 py-3 font-medium">Source</th>
                 <th className="px-4 py-3 font-medium">Type</th><th className="px-4 py-3 font-medium">Gross (kg)</th>
                 <th className="px-4 py-3 font-medium">Sorted (kg)</th><th className="px-4 py-3 font-medium">Date</th>
                 <th className="px-4 py-3 font-medium">Status</th><th className="px-4 py-3 font-medium">Logged by</th>
@@ -146,6 +167,7 @@ export default function Batches({ profile }) {
               {batches.map((b) => (
                 <tr key={b.id} className="border-t border-gray-100">
                   <td className="px-4 py-3 text-ink font-medium">{b.batch_code}</td>
+                  <td className="px-4 py-3 text-ink-soft">{b.delivery_code || "—"}</td>
                   <td className="px-4 py-3 text-ink-soft">{nameOf(sources, b.source_id)}</td>
                   <td className="px-4 py-3 text-ink-soft">{nameOf(wasteTypes, b.waste_type_id)}</td>
                   <td className="px-4 py-3 text-ink-soft">{b.gross_weight_kg}</td>
@@ -166,6 +188,30 @@ export default function Batches({ profile }) {
 
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editingId ? "Edit Batch" : "Add Batch"}>
         <Input label="Batch Code" value={form.batch_code} onChange={(e) => setForm({ ...form, batch_code: e.target.value })} placeholder="e.g. B-2026-001" />
+
+        <div className="mb-4">
+          <label className="block text-sm font-medium text-ink-soft mb-1">Delivery</label>
+          <p className="text-xs text-ink-faint mb-2">Pick the delivery this batch came from, or start a new one. All batches from the same delivery must share one code.</p>
+          <Select
+            value={deliveryPick}
+            onChange={onDeliveryPickChange}
+            options={[
+              { value: NEW_DELIVERY, label: "➕ New delivery…" },
+              ...existingDeliveryCodes.map((c) => ({ value: c, label: c })),
+            ]}
+          />
+          {deliveryPick === NEW_DELIVERY && (
+            <div className="mt-2">
+              <Input
+                label="New Delivery Code"
+                value={form.delivery_code}
+                onChange={(e) => setForm({ ...form, delivery_code: e.target.value })}
+                placeholder="e.g. DEL-001"
+              />
+            </div>
+          )}
+        </div>
+
         <div className="mb-4">
           <label className="block text-sm font-medium text-ink-soft mb-1">Source</label>
           <Select value={form.source_id} onChange={(v) => setForm({ ...form, source_id: v })}
@@ -176,8 +222,8 @@ export default function Batches({ profile }) {
           <Select value={form.waste_type_id} onChange={(v) => setForm({ ...form, waste_type_id: v })}
             placeholder="Select a waste type…" options={wasteTypes.map((w) => ({ value: w.id, label: w.name }))} />
         </div>
-        <Input label="Gross Weight In (kg)" type="number" value={form.gross_weight_kg} onChange={(e) => setForm({ ...form, gross_weight_kg: e.target.value })} placeholder="Weight at intake, before sorting" />
-        <Input label="Sorted Weight (kg) — optional, enter after sorting" type="number" value={form.sorted_weight_kg} onChange={(e) => setForm({ ...form, sorted_weight_kg: e.target.value })} placeholder="Usable weight after sorting" />
+        <Input label="Gross Weight In (kg) — the total delivery weight" type="number" value={form.gross_weight_kg} onChange={(e) => setForm({ ...form, gross_weight_kg: e.target.value })} placeholder="Total weight of the whole delivery, before sorting" />
+        <Input label="Sorted Weight (kg) — this type's weight after sorting" type="number" value={form.sorted_weight_kg} onChange={(e) => setForm({ ...form, sorted_weight_kg: e.target.value })} placeholder="Weight of this waste type after sorting" />
         <Input label="Intake Date" type="date" value={form.intake_date} onChange={(e) => setForm({ ...form, intake_date: e.target.value })} />
         <div className="mb-4">
           <label className="block text-sm font-medium text-ink-soft mb-1">Status</label>

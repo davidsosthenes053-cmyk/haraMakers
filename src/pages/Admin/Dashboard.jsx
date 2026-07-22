@@ -30,6 +30,26 @@ function co2FactorFor(typeName) {
 const KM_PER_KG_CO2 = 1000 / 180;
 const TREES_PER_KG_CO2 = 1 / 21;
 
+// Count each delivery's gross weight ONCE. Batches sharing a delivery_code are one
+// physical delivery (same gross entered on each). Batches without a code are treated
+// as their own standalone delivery. Sorted weights are always per-batch and are summed
+// normally — only gross/collected is de-duplicated here.
+function deliveriesFrom(list) {
+  const seen = new Set();
+  const deliveries = [];
+  list.forEach((b) => {
+    if (b.delivery_code) {
+      if (!seen.has(b.delivery_code)) {
+        seen.add(b.delivery_code);
+        deliveries.push(b);
+      }
+    } else {
+      deliveries.push(b);
+    }
+  });
+  return deliveries;
+}
+
 const monthKey = (d) => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}`; };
 const monthLabel = (key) => { const [y, m] = key.split("-"); return new Date(Number(y), Number(m) - 1).toLocaleDateString(undefined, { month: "short", year: "2-digit" }); };
 const kg = (n) => `${Number(n || 0).toLocaleString()} kg`;
@@ -110,7 +130,9 @@ export default function Dashboard({ profile, onNavigate }) {
   const { batches, sources, types, products, movements, sales, expenses, users } = data;
   const nameOf = (list, id) => list.find((x) => x.id === id)?.name || "—";
 
-  const totalCollected = batches.reduce((s, b) => s + Number(b.gross_weight_kg || 0), 0);
+  // gross/collected is de-duplicated per delivery; sorted stays per-batch
+  const collectedDeliveries = deliveriesFrom(batches);
+  const totalCollected = collectedDeliveries.reduce((s, b) => s + Number(b.gross_weight_kg || 0), 0);
   const totalDiverted = batches.reduce((s, b) => s + Number(b.sorted_weight_kg || 0), 0);
   const productsMade = products.reduce((s, p) => s + Number(p.quantity_made || 0), 0);
   const currentStock = movements.reduce((s, m) => s + Number(m.quantity || 0), 0);
@@ -120,7 +142,7 @@ export default function Dashboard({ profile, onNavigate }) {
   const net = revenue - expenseTotal;
 
   const collectedByMonth = {};
-  batches.forEach((b) => { const k = monthKey(b.intake_date); collectedByMonth[k] = (collectedByMonth[k] || 0) + Number(b.gross_weight_kg || 0); });
+  collectedDeliveries.forEach((b) => { const k = monthKey(b.intake_date); collectedByMonth[k] = (collectedByMonth[k] || 0) + Number(b.gross_weight_kg || 0); });
   const collectedRows = Object.keys(collectedByMonth).sort().map((k) => ({ label: monthLabel(k), value: Math.round(collectedByMonth[k]) }));
   const collectedMax = Math.max(1, ...collectedRows.map((r) => r.value));
 
@@ -140,7 +162,7 @@ export default function Dashboard({ profile, onNavigate }) {
   const typeMax = Math.max(1, ...typeRows.map((r) => r.value));
 
   const bySource = {};
-  batches.forEach((b) => { const n = nameOf(sources, b.source_id); bySource[n] = (bySource[n] || 0) + Number(b.gross_weight_kg || 0); });
+  collectedDeliveries.forEach((b) => { const n = nameOf(sources, b.source_id); bySource[n] = (bySource[n] || 0) + Number(b.gross_weight_kg || 0); });
   const sourceRows = Object.entries(bySource).map(([label, value]) => ({ label, value: Math.round(value) })).sort((a, b) => b.value - a.value);
   const sourceMax = Math.max(1, ...sourceRows.map((r) => r.value));
 
@@ -154,7 +176,9 @@ export default function Dashboard({ profile, onNavigate }) {
       const scopedProductIds = new Set(scopedProducts.map((p) => p.id));
       const scopedSales = sales.filter((s) => scopedProductIds.has(s.product_id));
 
-      const collected = scoped.reduce((s, b) => s + Number(b.gross_weight_kg || 0), 0);
+      // collected de-duplicated per delivery; diverted stays per-batch
+      const scopedDeliveries = deliveriesFrom(scoped);
+      const collected = scopedDeliveries.reduce((s, b) => s + Number(b.gross_weight_kg || 0), 0);
       const diverted = scoped.reduce((s, b) => s + Number(b.sorted_weight_kg || 0), 0);
       const residual = Math.max(0, collected - diverted);
       const diversionRate = collected > 0 ? (diverted / collected) * 100 : 0;
@@ -334,11 +358,10 @@ export default function Dashboard({ profile, onNavigate }) {
       doc.setFontSize(11); doc.text("3.2 Batch-level detail (scope)", 14, y);
       autoTable(doc, {
         startY: y + 4,
-        head: [["Batch", "Material", "Collected", "Diverted", "Intake", "Status"]],
+        head: [["Batch", "Delivery", "Material", "Collected", "Diverted", "Status"]],
         body: scoped.length ? scoped.map((b) => [
-          b.batch_code, nameOf(types, b.waste_type_id),
+          b.batch_code, b.delivery_code || "—", nameOf(types, b.waste_type_id),
           kg(Number(b.gross_weight_kg || 0)), kg(Number(b.sorted_weight_kg || 0)),
-          new Date(b.intake_date).toLocaleDateString(),
           b.finalized_at ? "Completed" : (b.production_phase || "In progress"),
         ]) : [["No batches in scope", "", "", "", "", ""]],
         theme: "striped", headStyles: { fillColor: green }, styles: { fontSize: 8 },
@@ -352,7 +375,7 @@ export default function Dashboard({ profile, onNavigate }) {
       y = 32;
       const blocks = [
         ["Reporting boundary", `This report covers ${scopeName} for the period ${periodStart} to ${periodEnd}, defined by batch intake dates. Where "enterprise-wide" is selected, all recorded sources are included.`],
-        ["Diversion metrics", "Diversion rate = sorted (diverted) weight / gross collected weight, from recorded batch weights. Products and units reflect recorded production entries."],
+        ["Diversion metrics", "Collected weight is counted once per delivery (batches sharing a delivery code represent one physical delivery). Diversion rate = sorted (diverted) weight / gross collected weight, from recorded batch weights. Products and units reflect recorded production entries."],
         ["Carbon methodology", "Avoided emissions use an avoided-burden life-cycle approach (cradle-to-gate), estimating kg CO2e avoided per kg diverted versus virgin production with landfill/incineration end-of-life. Per-material point factors are conservative mid-points of published recycling LCA ranges (shown alongside each factor). Unmatched materials use a default of " + CO2_DEFAULT + " kg CO2e/kg (range " + CO2_DEFAULT_RANGE + ")."],
         ["Emissions scope classification", "Avoided emissions are a beyond-value-chain benefit and are NOT part of the entity's Scope 1, 2 or 3 GHG inventory. They are presented for impact context only and are not offset credits."],
         ["Equivalences", "Contextual equivalences use standard references (~180 g CO2e per vehicle-km; ~21 kg CO2e sequestered per mature tree per year) and are illustrative."],
@@ -410,7 +433,7 @@ export default function Dashboard({ profile, onNavigate }) {
       {pdfError && <div className="mb-4 px-4 py-2 rounded-lg bg-red-50 text-red-600 text-sm">{pdfError}</div>}
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
-        <Kpi label="Waste collected" value={kg(totalCollected)} sub={`${batches.length} batches`} />
+        <Kpi label="Waste collected" value={kg(totalCollected)} sub={`${collectedDeliveries.length} deliveries`} />
         <Kpi label="Waste diverted" value={kg(totalDiverted)} sub="sorted for upcycling" />
         <Kpi label="Products made" value={productsMade.toLocaleString()} sub={`${products.length} product lines`} />
         <Kpi label="In stock now" value={currentStock.toLocaleString()} sub="units across all products" />
