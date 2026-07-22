@@ -37,8 +37,9 @@ export default function Batches({ profile }) {
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
 
-  // delivery-code picker state: either pick an existing code, or type a new one
   const [deliveryPick, setDeliveryPick] = useState(NEW_DELIVERY);
+  // when true, the gross field is auto-filled from an existing delivery and locked
+  const [grossLocked, setGrossLocked] = useState(false);
 
   useEffect(() => { loadAll(); }, []);
 
@@ -68,10 +69,17 @@ export default function Batches({ profile }) {
   // unique existing delivery codes, for the picker
   const existingDeliveryCodes = [...new Set(batches.map((b) => b.delivery_code).filter(Boolean))];
 
+  // find the gross weight already recorded for a given delivery code
+  function grossForDelivery(code) {
+    const first = batches.find((b) => b.delivery_code === code);
+    return first ? String(first.gross_weight_kg ?? "") : "";
+  }
+
   function openAdd() {
     setEditingId(null);
     setForm({ ...EMPTY_FORM, intake_date: new Date().toISOString().slice(0, 10) });
     setDeliveryPick(NEW_DELIVERY);
+    setGrossLocked(false);
     setFormError(""); setModalOpen(true);
   }
   function openEdit(b) {
@@ -81,17 +89,24 @@ export default function Batches({ profile }) {
       gross_weight_kg: b.gross_weight_kg, sorted_weight_kg: b.sorted_weight_kg ?? "",
       intake_date: b.intake_date, status: b.status, notes: b.notes || "",
     });
-    // if this batch's code already exists among others, preselect it; else "new"
     setDeliveryPick(b.delivery_code ? b.delivery_code : NEW_DELIVERY);
+    // when editing, don't lock — let them fix it if needed
+    setGrossLocked(false);
     setFormError(""); setModalOpen(true);
   }
 
-  // when the picker changes: if an existing code is chosen, lock it into the form;
-  // if "new" is chosen, clear it so the text box drives it
+  // picker change: existing code -> auto-fill gross from that delivery and lock it;
+  // "new" -> clear code + gross, unlock so they type fresh
   function onDeliveryPickChange(v) {
     setDeliveryPick(v);
-    if (v === NEW_DELIVERY) setForm((f) => ({ ...f, delivery_code: "" }));
-    else setForm((f) => ({ ...f, delivery_code: v }));
+    if (v === NEW_DELIVERY) {
+      setForm((f) => ({ ...f, delivery_code: "", gross_weight_kg: "" }));
+      setGrossLocked(false);
+    } else {
+      const g = grossForDelivery(v);
+      setForm((f) => ({ ...f, delivery_code: v, gross_weight_kg: g }));
+      setGrossLocked(true);
+    }
   }
 
   async function handleSave() {
@@ -191,7 +206,7 @@ export default function Batches({ profile }) {
 
         <div className="mb-4">
           <label className="block text-sm font-medium text-ink-soft mb-1">Delivery</label>
-          <p className="text-xs text-ink-faint mb-2">Pick the delivery this batch came from, or start a new one. All batches from the same delivery must share one code.</p>
+          <p className="text-xs text-ink-faint mb-2">Pick the delivery this batch came from, or start a new one. Reusing a delivery auto-fills its total weight.</p>
           <Select
             value={deliveryPick}
             onChange={onDeliveryPickChange}
@@ -222,7 +237,24 @@ export default function Batches({ profile }) {
           <Select value={form.waste_type_id} onChange={(v) => setForm({ ...form, waste_type_id: v })}
             placeholder="Select a waste type…" options={wasteTypes.map((w) => ({ value: w.id, label: w.name }))} />
         </div>
-        <Input label="Gross Weight In (kg) — the total delivery weight" type="number" value={form.gross_weight_kg} onChange={(e) => setForm({ ...form, gross_weight_kg: e.target.value })} placeholder="Total weight of the whole delivery, before sorting" />
+
+        <div className="mb-4">
+          <label className="block text-sm font-medium text-ink-soft mb-1">
+            Gross Weight In (kg) — total delivery weight
+          </label>
+          <input
+            type="number"
+            value={form.gross_weight_kg}
+            onChange={(e) => setForm({ ...form, gross_weight_kg: e.target.value })}
+            disabled={grossLocked}
+            placeholder="Total weight of the whole delivery, before sorting"
+            className="w-full px-3 py-2 rounded-lg border border-gray-200 focus:border-brand focus:ring-1 focus:ring-brand outline-none text-ink disabled:opacity-60 disabled:cursor-not-allowed"
+          />
+          {grossLocked && (
+            <p className="text-xs text-ink-faint mt-1">Auto-filled from this delivery. Locked so all batches in the delivery share the same total.</p>
+          )}
+        </div>
+
         <Input label="Sorted Weight (kg) — this type's weight after sorting" type="number" value={form.sorted_weight_kg} onChange={(e) => setForm({ ...form, sorted_weight_kg: e.target.value })} placeholder="Weight of this waste type after sorting" />
         <Input label="Intake Date" type="date" value={form.intake_date} onChange={(e) => setForm({ ...form, intake_date: e.target.value })} />
         <div className="mb-4">
