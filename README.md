@@ -1,20 +1,22 @@
 # Hara Makers Admin Platform
 
-An admin platform for Hara Makers, a Malaysian social enterprise that collects plastic waste and turns it into new products.
+Admin platform for Hara Makers, a Malaysian social enterprise that collects plastic waste and turns it into new products.
 
-## The problem
+## Overview
 
-Hara Makers collects plastic from different sources, sorts it by type, and turns it into products in production batches. The team needed one place to log what comes in, how much of it there is, what gets produced from it, and what it costs and earns, with totals they could trust.
+Hara Makers collects plastic from several sources, sorts it by type and turns it into products in production batches. This platform gives the team one place to log incoming plastic, track stock and production, and record income and costs, so the weight and stock figures stay accurate.
 
-## What it does
+## Features
 
-- **Dashboard:** an overview of collected plastic, stock and production at a glance, exportable as a PDF report.
-- **Materials:** log incoming deliveries by source and waste type, with a full history. Duplicate deliveries are detected so weight totals stay accurate, and a delivery-code picker speeds up data entry.
-- **Production:** create and track production batches from raw material to finished product, with stock updated as batches move forward.
-- **Finance:** record income and costs.
-- **AI helper:** an in-app assistant for staff questions, powered by Gemini through a Supabase Edge Function, with a daily message limit per user.
-- **Settings:** per-user preferences, including dark mode saved to each account.
-- **Reliability:** a global error boundary so one failing screen doesn't crash the app, and a fix for stale login sessions.
+- Dashboard with collected plastic, stock and production figures, exportable as a PDF report
+- Delivery logging by source and waste type, with full history
+- Duplicate delivery detection so weight totals are not counted twice
+- Delivery code picker for faster data entry
+- Production batches tracked from raw material to finished product, with stock updated at each step
+- Income and cost records
+- In-app AI assistant (Gemini, via a Supabase Edge Function) with a daily message limit per user
+- Dark mode saved per user
+- Global error boundary so a failing page does not take down the whole app
 
 ## Tech stack
 
@@ -22,28 +24,52 @@ Hara Makers collects plastic from different sources, sorts it by type, and turns
 |---|---|
 | Frontend | React 19, Vite, Tailwind CSS |
 | Backend | Supabase (PostgreSQL, Auth, Edge Functions) |
-| AI | Google Gemini (via Supabase Edge Function) |
+| AI | Google Gemini |
 | Reports | jsPDF, jsPDF-AutoTable |
 | Hosting | Vercel |
 
-## Run it locally
+## Getting started
 
-```bash
-npm install
-# create a .env file with your own Supabase project values:
-# VITE_SUPABASE_URL=...
-# VITE_SUPABASE_ANON_KEY=...
-npm run dev
-```
+### Prerequisites
 
-## Room for further development
+- Node.js 20 or later
+- A Supabase project
 
-- Role-based access, so field staff, production staff and managers see only their own screens
-- Charts showing collected plastic and output over time, by source and waste type
-- A mobile-friendly delivery logging screen for use at collection points
-- Exporting impact figures (kilograms of plastic diverted) for funders and partners
-- Automated tests for the stock and weight calculations
+### Installation
+
+1. Clone the repository and install dependencies:
+
+   ```bash
+   git clone https://github.com/davidsosthenes053-cmyk/haraMakers.git
+   cd haraMakers
+   npm install
+   ```
+
+2. Copy `.env.example` to `.env` and add your Supabase project URL and anon key.
+
+3. Start the development server:
+
+   ```bash
+   npm run dev
+   ```
+
+### Environment variables
+
+| Variable | Description |
+|---|---|
+| `VITE_SUPABASE_URL` | Your Supabase project URL |
+| `VITE_SUPABASE_ANON_KEY` | Your Supabase anon (public) key |
+
+The AI assistant also needs `GEMINI_API_KEY` set as a secret on the Supabase Edge Function.
+
+## Future improvements
+
+- Role-based access for field staff, production staff and managers
+- Charts of collected plastic and output over time, by source and waste type
+- Mobile-friendly delivery logging for collection points
+- Impact reporting (kilograms of plastic diverted) for funders and partners
+- Automated tests for stock and weight calculations
 
 ## Author
 
-Built by David Sosthenes Nyakia: design, development and deployment.
+David Sosthenes Nyakia ([GitHub](https://github.com/davidsosthenes053-cmyk))
