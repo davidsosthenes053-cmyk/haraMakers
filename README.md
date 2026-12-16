@@ -1,10 +1,10 @@
 # Hara Makers Admin Platform
 
-Admin platform for Hara Makers, a Malaysian social enterprise that collects plastic waste and turns it into new products.
+Admin web app built as a personal project for Hara Makers, an organisation that collects plastic waste and turns it into new products.
 
 ## Overview
 
-Hara Makers collects plastic from several sources, sorts it by type and turns it into products in production batches. This platform gives the team one place to log incoming plastic, track stock and production, and record income and costs, so the weight and stock figures stay accurate.
+Hara Makers collects plastic from several sources, sorts it by type and turns it into products in production batches. The app gives staff one place to log incoming plastic, track stock and production, and record income and costs, so the weight and stock figures stay accurate.
 
 ## Features
 
