@@ -1,4 +1,3 @@
-// A lightweight horizontal bar chart: pass [{ name, value }] rows.
 export default function BarList({ data, unit = "kg", empty = "No data yet." }) {
   if (!data || data.length === 0) {
     return <p className="text-ink-faint text-sm py-6">{empty}</p>;

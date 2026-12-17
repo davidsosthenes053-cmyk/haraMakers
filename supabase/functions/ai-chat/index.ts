@@ -35,7 +35,6 @@ serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    // create a conversation if none supplied; title it from the first message
     if (!conversationId) {
       const title = String(message).trim().slice(0, 40) || "New chat";
       const { data: convo, error: cErr } = await admin
@@ -47,7 +46,6 @@ serve(async (req) => {
       conversationId = convo.id;
     }
 
-    // daily rate limit (per user, across all conversations)
     const startOfDay = new Date();
     startOfDay.setHours(0, 0, 0, 0);
     const { count } = await admin
@@ -60,7 +58,6 @@ serve(async (req) => {
       return json({ error: `Daily limit of ${DAILY_LIMIT} questions reached. Try again tomorrow.` }, 429);
     }
 
-    // operational snapshot
     const [batches, sources, types, products, movements, sales, expenses, users] = await Promise.all([
       admin.from("batches").select("*"),
       admin.from("sources").select("id, name"),
@@ -109,7 +106,6 @@ serve(async (req) => {
       },
     };
 
-    // history scoped to THIS conversation only
     const { data: hist } = await admin
       .from("chat_messages")
       .select("role, content")

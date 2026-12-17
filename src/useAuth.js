@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { supabase } from "./supabaseClient";
 
-const INACTIVITY_LIMIT_MS = 30 * 60 * 1000; // 30 minutes of no activity = logged out
+const INACTIVITY_LIMIT_MS = 30 * 60 * 1000;
 
 export function useAuth() {
   const [session, setSession] = useState(null);
@@ -9,9 +9,6 @@ export function useAuth() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // On load: if last activity was over 30 min ago, sign out the stale session.
-    // We do NOT return early — the auth listener below must always be set up so
-    // that a fresh sign-in is detected and the app renders.
     const last = Number(localStorage.getItem("lastActive"));
     const staleSession = last && Date.now() - last > INACTIVITY_LIMIT_MS;
 
@@ -29,13 +26,11 @@ export function useAuth() {
       });
     }
 
-    // Always listen for auth changes (sign in / sign out / token refresh),
-    // regardless of whether we just cleared a stale session.
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session);
       if (session) {
         loadProfile(session.user.id);
-        localStorage.setItem("lastActive", String(Date.now())); // fresh login = active now
+        localStorage.setItem("lastActive", String(Date.now()));
       } else {
         setProfile(null);
         setLoading(false);
@@ -45,12 +40,11 @@ export function useAuth() {
     return () => listener.subscription.unsubscribe();
   }, []);
 
-  // While logged in: track activity, log out after 30 min of none.
   useEffect(() => {
     if (!session) return;
 
     const stamp = () => localStorage.setItem("lastActive", String(Date.now()));
-    stamp(); // mark active now
+    stamp();
 
     let timer;
     function reset() {
@@ -78,7 +72,7 @@ export function useAuth() {
     }
     document.addEventListener("visibilitychange", onVisible);
 
-    reset(); // start countdown
+    reset();
 
     return () => {
       clearTimeout(timer);

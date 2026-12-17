@@ -19,7 +19,6 @@ export default function Layout({ profile, current, onNavigate, children }) {
 
   return (
     <div className="min-h-screen flex" style={{ backgroundColor: "var(--page-bg)" }}>
-      {/* Mobile top bar */}
       <div className="md:hidden fixed top-0 inset-x-0 z-40 h-14 bg-white border-b border-gray-100 flex items-center justify-between px-4">
         <div className="flex items-center gap-2">
           <img src="/favicon.png" alt="Hara Makers" className="h-7" />
@@ -32,12 +31,10 @@ export default function Layout({ profile, current, onNavigate, children }) {
         </button>
       </div>
 
-      {/* Mobile overlay */}
       {mobileOpen && (
         <div className="md:hidden fixed inset-0 z-40 bg-black/40" onClick={() => setMobileOpen(false)} />
       )}
 
-      {/* Sidebar: static on desktop, slide-in on mobile */}
       <aside className={`fixed md:static inset-y-0 left-0 z-50 w-60 bg-white border-r border-gray-100 flex flex-col transform transition-transform md:translate-x-0 ${mobileOpen ? "translate-x-0" : "-translate-x-full"}`}>
         <div className="flex items-center justify-between px-5 py-5 border-b border-gray-100">
           <div className="flex items-center gap-2">

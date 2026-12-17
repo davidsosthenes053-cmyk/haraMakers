@@ -130,7 +130,6 @@ export function stockFor(productId, movements) {
   return movements.filter((m) => m.product_id === productId).reduce((s, m) => s + Number(m.quantity || 0), 0);
 }
 
-// running days: counts up until finalized, then frozen at finalized_at - intake_date
 export function runningDays(batch) {
   const end = batch.finalized_at ? new Date(batch.finalized_at) : new Date();
   return Math.max(0, Math.floor((end - new Date(batch.intake_date)) / 86400000));

@@ -6,7 +6,6 @@ import Card from "../../components/Card";
 import Button from "../../components/Button";
 import Select from "../../components/Select";
 
-// sales: unit_price column holds the TOTAL amount per sale (matches Finance). expenses: amount.
 const saleAmount = (s) => Number(s.unit_price || 0);
 const expenseAmount = (e) => Number(e.amount || 0);
 
@@ -30,10 +29,6 @@ function co2FactorFor(typeName) {
 const KM_PER_KG_CO2 = 1000 / 180;
 const TREES_PER_KG_CO2 = 1 / 21;
 
-// Count each delivery's gross weight ONCE. Batches sharing a delivery_code are one
-// physical delivery (same gross entered on each). Batches without a code are treated
-// as their own standalone delivery. Sorted weights are always per-batch and are summed
-// normally — only gross/collected is de-duplicated here.
 function deliveriesFrom(list) {
   const seen = new Set();
   const deliveries = [];
@@ -130,7 +125,6 @@ export default function Dashboard({ profile, onNavigate }) {
   const { batches, sources, types, products, movements, sales, expenses, users } = data;
   const nameOf = (list, id) => list.find((x) => x.id === id)?.name || "—";
 
-  // gross/collected is de-duplicated per delivery; sorted stays per-batch
   const collectedDeliveries = deliveriesFrom(batches);
   const totalCollected = collectedDeliveries.reduce((s, b) => s + Number(b.gross_weight_kg || 0), 0);
   const totalDiverted = batches.reduce((s, b) => s + Number(b.sorted_weight_kg || 0), 0);
@@ -176,7 +170,6 @@ export default function Dashboard({ profile, onNavigate }) {
       const scopedProductIds = new Set(scopedProducts.map((p) => p.id));
       const scopedSales = sales.filter((s) => scopedProductIds.has(s.product_id));
 
-      // collected de-duplicated per delivery; diverted stays per-batch
       const scopedDeliveries = deliveriesFrom(scoped);
       const collected = scopedDeliveries.reduce((s, b) => s + Number(b.gross_weight_kg || 0), 0);
       const diverted = scoped.reduce((s, b) => s + Number(b.sorted_weight_kg || 0), 0);

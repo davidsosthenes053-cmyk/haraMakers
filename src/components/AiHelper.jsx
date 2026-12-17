@@ -3,7 +3,7 @@ import { supabase } from "../supabaseClient";
 
 export default function AiHelper() {
   const [open, setOpen] = useState(false);
-  const [view, setView] = useState("chat"); // "chat" | "list"
+  const [view, setView] = useState("chat");
   const [conversations, setConversations] = useState([]);
   const [activeId, setActiveId] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -24,7 +24,6 @@ export default function AiHelper() {
       .select("id, title, created_at")
       .order("created_at", { ascending: false });
     setConversations(data || []);
-    // if nothing active yet, open the most recent, else start fresh
     if (!activeId && data && data.length) setActiveId(data[0].id);
   }
 
@@ -106,7 +105,6 @@ export default function AiHelper() {
 
       {open && (
         <div className="fixed bottom-24 right-6 z-50 w-[92vw] max-w-sm h-[70vh] max-h-[560px] bg-white rounded-2xl border border-gray-200 shadow-2xl flex flex-col overflow-hidden">
-          {/* header */}
           <div className="px-4 py-3 bg-brand text-white flex items-center justify-between">
             <div className="flex items-center gap-2">
               {view === "list" ? (
@@ -125,7 +123,6 @@ export default function AiHelper() {
             </div>
           </div>
 
-          {/* conversation list view */}
           {view === "list" ? (
             <div className="flex-1 overflow-y-auto p-2 bg-gray-50">
               <button onClick={newChat} className="w-full text-left px-3 py-2 mb-2 rounded-lg bg-brand text-white text-sm font-medium">+ New chat</button>
@@ -141,7 +138,6 @@ export default function AiHelper() {
             </div>
           ) : (
             <>
-              {/* messages */}
               <div ref={scrollRef} className="flex-1 overflow-y-auto p-3 space-y-3 bg-gray-50">
                 {messages.length === 0 && !loading && (
                   <p className="text-xs text-ink-faint text-center mt-6">
@@ -163,7 +159,6 @@ export default function AiHelper() {
                 {error && <p className="text-xs text-red-500 text-center">{error}</p>}
               </div>
 
-              {/* input */}
               <div className="p-3 border-t border-gray-100 flex gap-2">
                 <input
                   value={input}

@@ -56,7 +56,6 @@ export default function MaterialsHistory() {
 
   return (
     <div>
-      {/* Range filter */}
       <div className="flex gap-1 mb-6">
         {RANGES.map((r) => (
           <button
@@ -71,7 +70,6 @@ export default function MaterialsHistory() {
         ))}
       </div>
 
-      {/* Summary numbers */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
         <Card>
           <p className="text-sm text-ink-soft">Batches</p>
@@ -87,7 +85,6 @@ export default function MaterialsHistory() {
         </Card>
       </div>
 
-      {/* Trends */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
         <Card>
           <h3 className="text-sm font-semibold text-ink mb-4">Waste received by source</h3>
@@ -104,7 +101,6 @@ export default function MaterialsHistory() {
         <BarList data={overTime} empty="No batches in this range." />
       </Card>
 
-      {/* Full activity list */}
       <Card>
         <h3 className="text-sm font-semibold text-ink mb-4">Activity log</h3>
         {filtered.length === 0 ? (

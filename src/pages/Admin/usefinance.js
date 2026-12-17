@@ -75,7 +75,7 @@ export function useFinance() {
     const { data: sale, error: sErr } = await supabase.from("sales").insert({
       product_id: form.product_id,
       quantity_sold: qty,
-      unit_price: Number(form.total_amount),   // stores TOTAL amount for the sale
+      unit_price: Number(form.total_amount),
       buyer_type: form.buyer_type,
       buyer_name: form.buyer_name?.trim() || null,
       sale_date: form.sale_date,

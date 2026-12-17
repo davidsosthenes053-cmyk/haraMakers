@@ -29,7 +29,6 @@ export function useProduction() {
     setLoading(false);
   }
 
-  // Uploads an image file to storage, returns its public URL (or throws).
   async function uploadPhoto(file) {
     const ext = file.name.split(".").pop();
     const path = `${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;

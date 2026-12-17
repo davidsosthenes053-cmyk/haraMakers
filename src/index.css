@@ -4,8 +4,8 @@
 
 :root {
   --surface: #ffffff;
-  --surface-muted: #f9fafb;   /* was gray-50 */
-  --line: #f3f4f6;            /* was gray-100 */
+  --surface-muted: #f9fafb;
+  --line: #f3f4f6;
   --ink: #1f2937;
   --ink-soft: #6b7280;
   --ink-faint: #9ca3af;
@@ -14,13 +14,13 @@
 }
 
 .dark {
-  --surface: #1e293b;         /* cards / panels */
-  --surface-muted: #0f172a;   /* subtle fills */
-  --line: #334155;            /* borders */
-  --ink: #f1f5f9;             /* main text */
-  --ink-soft: #cbd5e1;        /* secondary text */
-  --ink-faint: #94a3b8;       /* muted text */
-  --brand-light: #14342a;     /* brand tint on dark */
+  --surface: #1e293b;
+  --surface-muted: #0f172a;
+  --line: #334155;
+  --ink: #f1f5f9;
+  --ink-soft: #cbd5e1;
+  --ink-faint: #94a3b8;
+  --brand-light: #14342a;
   --page-bg: #0f172a;
 }
 
@@ -29,15 +29,12 @@ body {
   color: var(--ink);
 }
 
-/* Remap the hard-coded utilities used across the app so they follow the theme
-   WITHOUT editing every component. */
 .bg-white { background-color: var(--surface) !important; }
 .bg-gray-50 { background-color: var(--surface-muted) !important; }
 .bg-gray-100 { background-color: var(--surface-muted) !important; }
 .border-gray-100 { border-color: var(--line) !important; }
 .border-gray-200 { border-color: var(--line) !important; }
 
-/* Form controls */
 input, select, textarea {
   background-color: var(--surface) !important;
   color: var(--ink) !important;
@@ -45,5 +42,4 @@ input, select, textarea {
 }
 input::placeholder, textarea::placeholder { color: var(--ink-faint) !important; }
 
-/* Keep the page background wrapper dark too */
 .bg-gray-50.min-h-screen, .min-h-screen.bg-gray-50 { background-color: var(--page-bg) !important; }

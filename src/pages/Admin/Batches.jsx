@@ -38,7 +38,6 @@ export default function Batches({ profile }) {
   const [formError, setFormError] = useState("");
 
   const [deliveryPick, setDeliveryPick] = useState(NEW_DELIVERY);
-  // when true, the gross field is auto-filled from an existing delivery and locked
   const [grossLocked, setGrossLocked] = useState(false);
 
   useEffect(() => { loadAll(); }, []);
@@ -66,10 +65,8 @@ export default function Batches({ profile }) {
 
   function nameOf(list, id) { const item = list.find((x) => x.id === id); return item ? item.name : "—"; }
 
-  // unique existing delivery codes, for the picker
   const existingDeliveryCodes = [...new Set(batches.map((b) => b.delivery_code).filter(Boolean))];
 
-  // find the gross weight already recorded for a given delivery code
   function grossForDelivery(code) {
     const first = batches.find((b) => b.delivery_code === code);
     return first ? String(first.gross_weight_kg ?? "") : "";
@@ -90,13 +87,10 @@ export default function Batches({ profile }) {
       intake_date: b.intake_date, status: b.status, notes: b.notes || "",
     });
     setDeliveryPick(b.delivery_code ? b.delivery_code : NEW_DELIVERY);
-    // when editing, don't lock — let them fix it if needed
     setGrossLocked(false);
     setFormError(""); setModalOpen(true);
   }
 
-  // picker change: existing code -> auto-fill gross from that delivery and lock it;
-  // "new" -> clear code + gross, unlock so they type fresh
   function onDeliveryPickChange(v) {
     setDeliveryPick(v);
     if (v === NEW_DELIVERY) {
